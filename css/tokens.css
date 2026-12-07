@@ -1,0 +1,138 @@
+:root {
+  color-scheme: light dark;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+
+  /* 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii (nested system) */
+  --radius-sm: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+  --radius-full: 9999px;
+
+  /* Layout */
+  --tabbar-height: 56px;
+  --max-width: 520px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-press: 100ms;
+  --dur-fast: 180ms;
+  --dur-enter: 280ms;
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-tabbar: 40;
+  --z-sheet-backdrop: 100;
+  --z-sheet: 110;
+  --z-toast: 200;
+
+  /* Light Palette — Warm Stone & Botanical Sage */
+  --bg-app: #F5F5F1;
+  --bg-surface: #FFFFFF;
+  --bg-recessed: #EAEAE3;
+  --bg-hover: #E3E3DB;
+
+  --text-primary: #18181A;
+  --text-secondary: #4B4B50;
+  --text-muted: #68686F;
+
+  --accent: #1E6F50;
+  --accent-ink: #175940;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(30, 111, 80, 0.11);
+  --accent-soft-strong: rgba(30, 111, 80, 0.18);
+
+  --plate-veg: #1E6F50;
+  --plate-protein: #B45A3C;
+  --plate-carb: #B58328;
+
+  --warning: #A65208;
+  --warning-soft: rgba(166, 82, 8, 0.11);
+  --warning-border: rgba(166, 82, 8, 0.28);
+
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+
+  --border-hairline: rgba(24, 24, 26, 0.09);
+  --border-strong: rgba(24, 24, 26, 0.16);
+
+  --glass-bg: rgba(245, 245, 241, 0.78);
+  --glass-surface: rgba(255, 255, 255, 0.82);
+  --glass-edge: rgba(255, 255, 255, 0.72);
+  --scrim: rgba(18, 18, 20, 0.42);
+
+  --shadow-card: 0 1px 2px rgba(24, 24, 26, 0.04), 0 4px 12px rgba(24, 24, 26, 0.03);
+  --shadow-sheet: 0 -8px 32px rgba(24, 24, 26, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-app: #111210;
+    --bg-surface: #1B1C19;
+    --bg-recessed: #252723;
+    --bg-hover: #2E302B;
+
+    --text-primary: #F3F3EE;
+    --text-secondary: #B3B3AC;
+    --text-muted: #8E8E87;
+
+    --accent: #4CC392;
+    --accent-ink: #5ED0A0;
+    --on-accent: #0B1510;
+    --accent-soft: rgba(76, 195, 146, 0.14);
+    --accent-soft-strong: rgba(76, 195, 146, 0.24);
+
+    --plate-veg: #4CC392;
+    --plate-protein: #DC8365;
+    --plate-carb: #DBAD56;
+
+    --warning: #E69F45;
+    --warning-soft: rgba(230, 159, 69, 0.15);
+    --warning-border: rgba(230, 159, 69, 0.34);
+
+    --danger: #EF7B7E;
+    --danger-soft: rgba(239, 123, 126, 0.14);
+
+    --border-hairline: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
+
+    --glass-bg: rgba(17, 18, 16, 0.78);
+    --glass-surface: rgba(31, 33, 29, 0.84);
+    --glass-edge: rgba(255, 255, 255, 0.08);
+    --scrim: rgba(0, 0, 0, 0.58);
+
+    --shadow-card: none;
+    --shadow-sheet: 0 -10px 36px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--bg-app);
+    --glass-surface: var(--bg-surface);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-hairline: var(--border-strong);
+  }
+}
