@@ -6,7 +6,7 @@ import { showToast, escapeHtml } from './toast.js';
 
 let activeCleanup = null;
 
-export function openCravingSheet({ kcalLeft = 250 } = {}) {
+export function openCravingSheet({ kcalLeft = 250, afterKitchenClosed = false, wakeTomorrow = null } = {}) {
   const root = document.getElementById('sheet-root');
   if (!root) return;
 
@@ -17,13 +17,24 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
 
   const today = todayISO();
   const hour = new Date().getHours();
-  const plan = cravingPlan(hour, getPantry(), kcalLeft);
+  const plan = cravingPlan(hour, getPantry(), kcalLeft, {
+    afterKitchenClosed,
+    wakeTomorrow,
+  });
 
+  const isNightMode = afterKitchenClosed || (hour >= 0 && hour < 5);
   const timerStep = (plan.steps || []).find((s) => s.timerSec && s.timerSec > 0);
   const totalSec = timerStep ? timerStep.timerSec : 600;
   let remaining = totalSec;
   let running = false;
   let intervalId = null;
+
+  const headingTitle = isNightMode ? 'Ночной голод' : 'Пауза перед едой';
+  const timerDesc = isNightMode
+    ? wakeTomorrow
+      ? `Кухня уже закрыта, завтра подъём в ${wakeTomorrow}. Дай телу 10 минут и выпей тёплой воды или чая.`
+      : 'Кухня уже закрыта. Дай себе 10 минут — ночью часто просит энергии усталость.'
+    : 'Импульс поесть часто стихает за 10 минут. Спокойно проверь, голод это или усталость.';
 
   root.innerHTML = `
     <div class="sheet-backdrop" id="craving-backdrop"></div>
@@ -33,7 +44,7 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
           <div class="sheet-grabber"></div>
         </div>
         <div class="sheet-header">
-          <h2 class="t-title" id="craving-title">Пауза перед едой</h2>
+          <h2 class="t-title" id="craving-title">${escapeHtml(headingTitle)}</h2>
           <button type="button" class="icon-btn" id="craving-close" aria-label="Закрыть">${icon('close', { size: 20 })}</button>
         </div>
         <div class="sheet-body stack-5">
@@ -41,11 +52,11 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
             <div class="timer-ring-wrap">
               <svg class="timer-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
                 <circle cx="60" cy="60" r="50" fill="none" stroke="var(--bg-surface)" stroke-width="8"></circle>
-                <circle id="craving-ring-fill" cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
+                <circle id="craving-ring-fill" cx="60" cy="60" r="50" fill="none" stroke="${isNightMode ? 'var(--warning)' : 'var(--accent)'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
               </svg>
               <span class="timer-ring-value" id="craving-timer-text">10:00</span>
             </div>
-            <p class="t-subhead">Импульс поесть часто стихает за 10 минут. Спокойно проверь, голод это или усталость.</p>
+            <p class="t-subhead">${escapeHtml(timerDesc)}</p>
             <div class="row" style="justify-content:center">
               <button type="button" class="btn btn-primary btn-sm" id="craving-timer-toggle">Запустить паузу</button>
               <button type="button" class="btn btn-secondary btn-sm" id="craving-timer-reset">Сбросить</button>
@@ -53,7 +64,7 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
           </div>
 
           <div class="stack-2">
-            <h3 class="section-label">Три простых шага</h3>
+            <h3 class="section-label">Простой порядок действий</h3>
             <div class="stack-2">
               ${(plan.steps || [])
                 .map(
@@ -72,7 +83,7 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
           </div>
 
           <div class="stack-2">
-            <h3 class="section-label">Если всё же хочется перекусить</h3>
+            <h3 class="section-label">${isNightMode ? 'Лёгкий разрешённый перекус' : 'Если всё же хочется перекусить'}</h3>
             <div class="list-group">
               ${(plan.snackOptions || [])
                 .map(
@@ -82,7 +93,7 @@ export function openCravingSheet({ kcalLeft = 250 } = {}) {
                     <span class="t-body">${escapeHtml(opt.name)}</span>
                     <span class="t-caption">${escapeHtml(opt.portionText)}</span>
                   </div>
-                  <span class="t-caption t-num">~${Math.round(opt.kcal || 0)} ккал</span>
+                  <span class="t-caption t-num" style="white-space:nowrap;flex-shrink:0">~${Math.round(opt.kcal || 0)} ккал</span>
                 </div>
               `
                 )

@@ -1,7 +1,24 @@
-import { saveProfile, addWeight, todayISO } from '../core/store.js';
+import {
+  STORES,
+  saveProfile,
+  saveRoutine,
+  savePlaces,
+  setSchedule,
+  addWeight,
+  todayISO,
+  mondayOf,
+} from '../core/store.js';
 import { calcTargets, stepGoal } from '../core/engine.js';
 import { icon } from './icons.js';
 import { escapeHtml } from './toast.js';
+
+const SHORT_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+function addDaysISO(iso, delta) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
 
 function isIosNonStandalone() {
   const ua = navigator.userAgent || '';
@@ -15,8 +32,13 @@ function isIosNonStandalone() {
 export function renderOnboarding(container, onComplete) {
   let step = 1;
   let lastRenderedStep = 0;
-  const totalSteps = 5;
+  const totalSteps = 8;
 
+  const today = todayISO();
+  const monday = mondayOf(today);
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDaysISO(monday, i));
+
+  // Neutral defaults/empty inputs — zero personal numbers hardcoded
   const draft = {
     sex: '',
     age: '',
@@ -25,6 +47,19 @@ export function renderOnboarding(container, onComplete) {
     goalWeightKg: '',
     baselineSteps: '',
     dailyBudgetRub: '',
+    bedTime: '01:00',
+    wakeTime: '09:00',
+    targetBedTime: '00:00',
+    targetWakeTime: '08:00',
+    commuteMin: '30',
+    walkToStopMin: '7',
+    collegeStores: [],
+    homeStores: [],
+    canteenEnabled: false,
+    canteenCloses: '15:00',
+    canteenPriceMin: '150',
+    canteenPriceMax: '250',
+    weekSchedule: weekDates.map((date) => ({ date, type: 'unknown', start: '08:30', end: '14:00' })),
   };
 
   let errors = {};
@@ -69,6 +104,15 @@ export function renderOnboarding(container, onComplete) {
       if (!Number.isFinite(budget) || budget < 0 || budget > 5000) {
         errors.dailyBudgetRub = 'Укажи бюджет на обед в рублях';
       }
+    } else if (currentStep === 5) {
+      const commute = parseNum(draft.commuteMin);
+      const walk = parseNum(draft.walkToStopMin);
+      if (!Number.isFinite(commute) || commute < 0 || commute > 240) {
+        errors.commuteMin = 'Укажи время в дороге в минутах';
+      }
+      if (!Number.isFinite(walk) || walk < 0 || walk > 120) {
+        errors.walkToStopMin = 'Укажи минуты пешком до остановки';
+      }
     }
     return Object.keys(errors).length === 0;
   }
@@ -82,14 +126,40 @@ export function renderOnboarding(container, onComplete) {
       goalWeightKg: Number(parseNum(draft.goalWeightKg).toFixed(1)),
       baselineSteps: Math.round(parseNum(draft.baselineSteps)),
       dailyBudgetRub: Math.round(parseNum(draft.dailyBudgetRub)),
-      createdAt: todayISO(),
+      createdAt: today,
     };
   }
 
-  function commitProfile() {
+  function commitAll() {
     const profile = buildProfileObject();
+    saveRoutine({
+      bedTime: draft.bedTime || '01:00',
+      wakeTime: draft.wakeTime || '09:00',
+      targetBedTime: draft.targetBedTime || '00:00',
+      targetWakeTime: draft.targetWakeTime || '08:00',
+      commuteMin: Math.max(0, Math.round(parseNum(draft.commuteMin) || 30)),
+      walkToStopMin: Math.max(0, Math.round(parseNum(draft.walkToStopMin) || 7)),
+      dayBoundaryHour: 5,
+    });
+    savePlaces({
+      collegeStores: [...draft.collegeStores],
+      homeStores: [...draft.homeStores],
+      canteen: {
+        enabled: Boolean(draft.canteenEnabled),
+        closes: draft.canteenCloses || '15:00',
+        priceMin: Math.max(0, Math.round(parseNum(draft.canteenPriceMin) || 150)),
+        priceMax: Math.max(0, Math.round(parseNum(draft.canteenPriceMax) || 250)),
+      },
+    });
+    for (const d of draft.weekSchedule) {
+      if (d.type === 'college') {
+        setSchedule(d.date, { type: 'college', start: d.start || '08:30', end: d.end || '14:00' });
+      } else if (d.type === 'off') {
+        setSchedule(d.date, { type: 'off' });
+      }
+    }
     saveProfile(profile);
-    addWeight(todayISO(), profile.startWeightKg);
+    addWeight(today, profile.startWeightKg);
     if (onComplete) onComplete();
   }
 
@@ -100,6 +170,8 @@ export function renderOnboarding(container, onComplete) {
     }).join('');
 
     let bodyHtml = '';
+    let secondaryActionHtml = '';
+
     if (step === 1) {
       bodyHtml = `
         <div class="stack-2">
@@ -198,21 +270,179 @@ export function renderOnboarding(container, onComplete) {
               <input id="ob-budget" class="input has-unit" type="text" inputmode="numeric" placeholder="300" value="${escapeHtml(draft.dailyBudgetRub)}" aria-invalid="${Boolean(errors.dailyBudgetRub)}">
               <span class="input-unit">₽</span>
             </div>
-            <span class="field-hint">Покажем готовые наборы из Пятёрочки, Магнита и варианты из дома</span>
+            <span class="field-hint">Недельный ориентир посчитается автоматически (×7 дней)</span>
             ${errors.dailyBudgetRub ? `<span class="field-error">${escapeHtml(errors.dailyBudgetRub)}</span>` : ''}
           </div>
         </div>
       `;
     } else if (step === 4) {
+      bodyHtml = `
+        <div class="stack-2">
+          <h1 class="t-large-title">Режим сна</h1>
+          <p class="t-subhead">Лента дня строится от реального подъёма, а не от «завтрака в 8:00». Режим сдвигаем по 15 минут, без насилия.</p>
+        </div>
+
+        <div class="card stack-4">
+          <span class="t-section">Как бывает сейчас</span>
+          <div class="time-pair-grid">
+            <div class="field">
+              <label class="field-label" for="ob-bed">Обычно ложишься</label>
+              <input id="ob-bed" type="time" class="input input-recessed" value="${escapeHtml(draft.bedTime)}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="ob-wake">Обычно встаёшь</label>
+              <input id="ob-wake" type="time" class="input input-recessed" value="${escapeHtml(draft.wakeTime)}">
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <span class="t-section">К какому режиму хочешь прийти</span>
+          <div class="time-pair-grid">
+            <div class="field">
+              <label class="field-label" for="ob-tbed">Цель отбоя</label>
+              <input id="ob-tbed" type="time" class="input input-recessed" value="${escapeHtml(draft.targetBedTime)}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="ob-twake">Цель подъёма</label>
+              <input id="ob-twake" type="time" class="input input-recessed" value="${escapeHtml(draft.targetWakeTime)}">
+            </div>
+          </div>
+          <p class="t-caption">До 05:00 утра приложение считает, что продолжается вчерашний день — ночные отметки не уедут в завтра.</p>
+        </div>
+      `;
+    } else if (step === 5) {
+      const storeEntries = Object.entries(STORES);
+      bodyHtml = `
+        <div class="stack-2">
+          <h1 class="t-large-title">Дорога и места</h1>
+          <p class="t-subhead">Подскажем, когда выходить, успеваешь ли в столовую и что взять в твоих магазинах.</p>
+        </div>
+
+        <div class="stack-4">
+          <div class="time-pair-grid">
+            <div class="field">
+              <label class="field-label" for="ob-commute">Дорога до учёбы</label>
+              <div class="input-wrap">
+                <input id="ob-commute" class="input has-unit" type="text" inputmode="numeric" placeholder="30" value="${escapeHtml(draft.commuteMin)}">
+                <span class="input-unit">мин</span>
+              </div>
+              ${errors.commuteMin ? `<span class="field-error">${escapeHtml(errors.commuteMin)}</span>` : ''}
+            </div>
+            <div class="field">
+              <label class="field-label" for="ob-walkstop">Пешком до ост.</label>
+              <div class="input-wrap">
+                <input id="ob-walkstop" class="input has-unit" type="text" inputmode="numeric" placeholder="7" value="${escapeHtml(draft.walkToStopMin)}">
+                <span class="input-unit">мин</span>
+              </div>
+              ${errors.walkToStopMin ? `<span class="field-error">${escapeHtml(errors.walkToStopMin)}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="stack-2">
+            <span class="field-label">Магазины у учёбы</span>
+            <div class="chip-group">
+              ${storeEntries
+                .map(
+                  ([id, name]) => `
+                <button type="button" class="chip" data-college-store="${id}" aria-pressed="${draft.collegeStores.includes(id)}">
+                  ${draft.collegeStores.includes(id) ? icon('check', { size: 15, strokeWidth: 2 }) : ''}
+                  <span>${escapeHtml(name)}</span>
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="stack-2">
+            <span class="field-label">Магазины у дома</span>
+            <div class="chip-group">
+              ${storeEntries
+                .map(
+                  ([id, name]) => `
+                <button type="button" class="chip" data-home-store="${id}" aria-pressed="${draft.homeStores.includes(id)}">
+                  ${draft.homeStores.includes(id) ? icon('check', { size: 15, strokeWidth: 2 }) : ''}
+                  <span>${escapeHtml(name)}</span>
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="card stack-3">
+            <div class="switch-row">
+              <label for="ob-canteen-switch" class="t-body" style="font-weight:500">Есть столовая</label>
+              <button type="button" role="switch" id="ob-canteen-switch" class="switch" aria-checked="${draft.canteenEnabled}">
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </button>
+            </div>
+            ${
+              draft.canteenEnabled
+                ? `
+              <div class="time-pair-grid">
+                <div class="field">
+                  <label class="field-label" for="ob-canteen-closes">Работает до</label>
+                  <input id="ob-canteen-closes" type="time" class="input input-recessed" value="${escapeHtml(draft.canteenCloses)}">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="ob-canteen-max">Обед до, ₽</label>
+                  <input id="ob-canteen-max" type="text" inputmode="numeric" class="input input-recessed" placeholder="250" value="${escapeHtml(draft.canteenPriceMax)}">
+                </div>
+              </div>
+            `
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    } else if (step === 6) {
+      bodyHtml = `
+        <div class="stack-2">
+          <h1 class="t-large-title">Расписание недели</h1>
+          <p class="t-subhead">Отметь дни с парами — или пропусти и заполни позже в любой момент.</p>
+        </div>
+
+        <div class="list-group">
+          ${draft.weekSchedule
+            .map(
+              (day, i) => `
+            <div class="schedule-day-row">
+              <div class="row-between">
+                <span class="t-body" style="font-weight:500">${SHORT_DAYS[i]}</span>
+                <div class="schedule-type-group">
+                  <button type="button" class="schedule-pill" data-ob-day="${i}" data-ob-type="college" aria-pressed="${day.type === 'college'}">Пары</button>
+                  <button type="button" class="schedule-pill" data-ob-day="${i}" data-ob-type="off" aria-pressed="${day.type === 'off'}">Нет пар</button>
+                </div>
+              </div>
+              ${
+                day.type === 'college'
+                  ? `
+                <div class="time-pair-grid">
+                  <input type="time" class="time-input" aria-label="Начало ${SHORT_DAYS[i]}" data-ob-time="start" data-ob-day="${i}" value="${escapeHtml(day.start)}">
+                  <input type="time" class="time-input" aria-label="Конец ${SHORT_DAYS[i]}" data-ob-time="end" data-ob-day="${i}" value="${escapeHtml(day.end)}">
+                </div>
+              `
+                  : ''
+              }
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+      secondaryActionHtml = `<button type="button" class="btn btn-ghost btn-block" id="ob-skip-sched">Пропустить пока</button>`;
+    } else if (step === 7) {
       const profile = buildProfileObject();
       const targets = calcTargets(profile);
-      const sg = stepGoal(profile, [], todayISO());
+      const sg = stepGoal(profile, [], today);
       const lossDelta = (profile.startWeightKg - profile.goalWeightKg).toFixed(1);
 
       bodyHtml = `
         <div class="stack-2">
           <h1 class="t-large-title">Спокойный план готов</h1>
-          <p class="t-subhead">Считать калории вручную не нужно — ориентируемся на размер тарелки, белок и шаги.</p>
+          <p class="t-subhead">Считать калории вручную не нужно — ориентируемся на ленту дня, тарелку, белок и шаги.</p>
         </div>
 
         <div class="card stack-4">
@@ -233,9 +463,9 @@ export function renderOnboarding(container, onComplete) {
               <span class="t-caption">шагов в день</span>
             </div>
             <div class="summary-stat">
-              <span class="t-caption">Обед</span>
-              <span class="summary-stat-val">до ${profile.dailyBudgetRub} ₽</span>
-              <span class="t-caption">ориентир на день</span>
+              <span class="t-caption">Бюджет недели</span>
+              <span class="summary-stat-val">${(profile.dailyBudgetRub * 7).toLocaleString('ru-RU')} ₽</span>
+              <span class="t-caption">~${profile.dailyBudgetRub} ₽ в день</span>
             </div>
           </div>
 
@@ -247,7 +477,7 @@ export function renderOnboarding(container, onComplete) {
           <p class="t-caption">Расчётный ориентир энергии ~${targets.kcalTarget} ккал зашит в конструктор тарелки автоматически.</p>
         </div>
       `;
-    } else if (step === 5) {
+    } else if (step === 8) {
       const showIosGuide = isIosNonStandalone();
       bodyHtml = `
         <div class="stack-2">
@@ -281,7 +511,7 @@ export function renderOnboarding(container, onComplete) {
         `
             : `
           <div class="card stack-3">
-            <p class="t-body">Можно отметить приёмы пищи, собрать тарелку из того, что есть дома, или нажать «Хочу есть», если накрывает вечером.</p>
+            <p class="t-body">Утром отметь время подъёма — лента сама пересчитает завтрак, выход, обед, ужин и отбой.</p>
             <p class="t-caption">Если откроешь сайт в Safari на iPhone, через «Поделиться → На экран Домой» он установится как отдельное приложение.</p>
           </div>
         `
@@ -300,7 +530,7 @@ export function renderOnboarding(container, onComplete) {
               ? `<button type="button" class="icon-btn" id="ob-back" aria-label="Назад">${icon('chevronLeft', { size: 22 })}</button>`
               : `<div style="width:44px"></div>`
           }
-          <div class="onboarding-progress" aria-label="Шаг ${step} из ${totalSteps}">${bars}</div>
+          <div class="onboarding-progress" style="--ob-steps:${totalSteps}" aria-label="Шаг ${step} из ${totalSteps}">${bars}</div>
           <div style="width:44px"></div>
         </div>
 
@@ -312,6 +542,7 @@ export function renderOnboarding(container, onComplete) {
           <button type="button" class="btn btn-primary btn-block" id="ob-next">
             ${step === totalSteps ? 'Начать курс' : 'Дальше'}
           </button>
+          ${secondaryActionHtml}
         </div>
       </section>
     `;
@@ -320,19 +551,21 @@ export function renderOnboarding(container, onComplete) {
   }
 
   function syncInputs() {
-    const ageEl = container.querySelector('#ob-age');
-    const heightEl = container.querySelector('#ob-height');
-    const weightEl = container.querySelector('#ob-weight');
-    const goalEl = container.querySelector('#ob-goal');
-    const stepsEl = container.querySelector('#ob-steps');
-    const budgetEl = container.querySelector('#ob-budget');
-
-    if (ageEl) draft.age = ageEl.value;
-    if (heightEl) draft.heightCm = heightEl.value;
-    if (weightEl) draft.startWeightKg = weightEl.value;
-    if (goalEl) draft.goalWeightKg = goalEl.value;
-    if (stepsEl) draft.baselineSteps = stepsEl.value;
-    if (budgetEl) draft.dailyBudgetRub = budgetEl.value;
+    const val = (sel) => container.querySelector(sel)?.value;
+    if (val('#ob-age') !== undefined) draft.age = val('#ob-age');
+    if (val('#ob-height') !== undefined) draft.heightCm = val('#ob-height');
+    if (val('#ob-weight') !== undefined) draft.startWeightKg = val('#ob-weight');
+    if (val('#ob-goal') !== undefined) draft.goalWeightKg = val('#ob-goal');
+    if (val('#ob-steps') !== undefined) draft.baselineSteps = val('#ob-steps');
+    if (val('#ob-budget') !== undefined) draft.dailyBudgetRub = val('#ob-budget');
+    if (val('#ob-bed') !== undefined) draft.bedTime = val('#ob-bed');
+    if (val('#ob-wake') !== undefined) draft.wakeTime = val('#ob-wake');
+    if (val('#ob-tbed') !== undefined) draft.targetBedTime = val('#ob-tbed');
+    if (val('#ob-twake') !== undefined) draft.targetWakeTime = val('#ob-twake');
+    if (val('#ob-commute') !== undefined) draft.commuteMin = val('#ob-commute');
+    if (val('#ob-walkstop') !== undefined) draft.walkToStopMin = val('#ob-walkstop');
+    if (val('#ob-canteen-closes') !== undefined) draft.canteenCloses = val('#ob-canteen-closes');
+    if (val('#ob-canteen-max') !== undefined) draft.canteenPriceMax = val('#ob-canteen-max');
   }
 
   function bindEvents() {
@@ -353,6 +586,64 @@ export function renderOnboarding(container, onComplete) {
       });
     });
 
+    container.querySelectorAll('[data-college-store]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        syncInputs();
+        const id = btn.dataset.collegeStore;
+        const set = new Set(draft.collegeStores);
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        draft.collegeStores = [...set];
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-home-store]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        syncInputs();
+        const id = btn.dataset.homeStore;
+        const set = new Set(draft.homeStores);
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        draft.homeStores = [...set];
+        render();
+      });
+    });
+
+    const canteenSwitch = container.querySelector('#ob-canteen-switch');
+    if (canteenSwitch) {
+      canteenSwitch.addEventListener('click', () => {
+        syncInputs();
+        draft.canteenEnabled = !draft.canteenEnabled;
+        render();
+      });
+    }
+
+    container.querySelectorAll('[data-ob-day][data-ob-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.obDay);
+        const type = btn.dataset.obType;
+        draft.weekSchedule[idx].type = draft.weekSchedule[idx].type === type ? 'unknown' : type;
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-ob-time]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const idx = Number(input.dataset.obDay);
+        const field = input.dataset.obTime;
+        draft.weekSchedule[idx][field] = input.value;
+      });
+    });
+
+    const skipSched = container.querySelector('#ob-skip-sched');
+    if (skipSched) {
+      skipSched.addEventListener('click', () => {
+        step += 1;
+        render();
+      });
+    }
+
     const backBtn = container.querySelector('#ob-back');
     if (backBtn) {
       backBtn.addEventListener('click', () => {
@@ -367,7 +658,7 @@ export function renderOnboarding(container, onComplete) {
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
         syncInputs();
-        if (step <= 3 && !validateStep(step)) {
+        if ((step <= 3 || step === 5) && !validateStep(step)) {
           render();
           return;
         }
@@ -375,7 +666,7 @@ export function renderOnboarding(container, onComplete) {
           step += 1;
           render();
         } else {
-          commitProfile();
+          commitAll();
         }
       });
     }

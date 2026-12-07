@@ -22,6 +22,7 @@ const REMINDER_META = {
 };
 
 const ANCHOR_DATE = '20260101';
+const WEEK_EVENT_TYPES = new Set(['breakfast', 'leave', 'lunch', 'walk', 'kitchenClosed', 'sleep']);
 
 function escapeIcsText(text) {
   return String(text || '')
@@ -52,6 +53,16 @@ function addMinutes(h, m, delta) {
     m: wrapped % 60,
     nextDay: total >= 1440,
   };
+}
+
+function addDaysToISOCompact(iso, deltaDays) {
+  const match = typeof iso === 'string' && iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return ANCHOR_DATE;
+  const dt = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
 }
 
 export function buildIcs(settings) {
@@ -100,4 +111,62 @@ export function buildIcs(settings) {
 
 export function icsDataUrl(settings) {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(buildIcs(settings))}`;
+}
+
+export function buildWeekIcs(plans) {
+  const list = Array.isArray(plans) ? plans.slice(0, 7) : [];
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Kurs PWA//WeekPlan//RU',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+  ];
+
+  for (const plan of list) {
+    if (!plan || !Array.isArray(plan.events)) continue;
+    const baseDate = typeof plan.dateISO === 'string' ? plan.dateISO : '2026-01-01';
+    const seenTypes = new Set();
+
+    for (const ev of plan.events) {
+      if (!ev || !WEEK_EVENT_TYPES.has(ev.type)) continue;
+      if (seenTypes.has(ev.type)) continue;
+      seenTypes.add(ev.type);
+
+      const offsetDays = Number(ev.dayOffset) || 0;
+      const startDateCompact = addDaysToISOCompact(baseDate, offsetDays);
+      const { h, m } = parseTimeHHMM(ev.time);
+      const end = addMinutes(h, m, 5);
+      const endDateCompact = end.nextDay
+        ? addDaysToISOCompact(baseDate, offsetDays + 1)
+        : startDateCompact;
+
+      const summary = `Курс: ${ev.title}`;
+      const description = ev.text || ev.title;
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:kurs-week-${baseDate}-${ev.type}@kurs.local`,
+        'DTSTAMP:20260101T000000Z',
+        `DTSTART:${startDateCompact}T${formatTimeHHMMSS(h, m)}`,
+        `DTEND:${endDateCompact}T${formatTimeHHMMSS(end.h, end.m)}`,
+        `SUMMARY:${escapeIcsText(summary)}`,
+        `DESCRIPTION:${escapeIcsText(description)}`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcsText(summary)}`,
+        'TRIGGER:PT0M',
+        'END:VALARM',
+        'END:VEVENT',
+      );
+    }
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function weekIcsDataUrl(plans) {
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(buildWeekIcs(plans))}`;
 }

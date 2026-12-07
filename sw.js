@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kurs-v1';
+const CACHE_NAME = 'kurs-v2';
 
 const PRECACHE_URLS = [
   './',
@@ -16,12 +16,16 @@ const PRECACHE_URLS = [
   './js/data/lunches.js',
   './js/data/cravings.js',
   './js/data/tips.js',
+  './js/data/canteen.js',
+  './js/data/fallbacks.js',
   './js/ui/icons.js',
   './js/ui/spring.js',
   './js/ui/toast.js',
   './js/ui/router.js',
   './js/ui/onboarding.js',
   './js/ui/today.js',
+  './js/ui/timeline.js',
+  './js/ui/schedule.js',
   './js/ui/food.js',
   './js/ui/progress.js',
   './js/ui/more.js',
@@ -42,13 +46,22 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key)),
-      ),
-    ).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: 'updated', version: CACHE_NAME });
+        }
+      }),
   );
 });
 

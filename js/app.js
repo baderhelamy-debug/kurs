@@ -5,6 +5,8 @@ import { renderToday } from './ui/today.js';
 import { renderFood } from './ui/food.js';
 import { renderProgress } from './ui/progress.js';
 import { renderMore } from './ui/more.js';
+import { renderSchedule } from './ui/schedule.js';
+import { showToast } from './ui/toast.js';
 
 const mainEl = document.getElementById('main-content');
 let lastRoute = null;
@@ -33,7 +35,8 @@ function renderApp({ moveFocus = false } = {}) {
 
   const { route, params } = parseHash();
   const routeChanged = lastRoute !== route;
-  renderTabbar(route, true);
+  const tabRoute = route === 'schedule' ? 'today' : route;
+  renderTabbar(tabRoute, true);
 
   if (route === 'today') {
     renderToday(mainEl, params);
@@ -43,6 +46,8 @@ function renderApp({ moveFocus = false } = {}) {
     renderProgress(mainEl, params);
   } else if (route === 'more') {
     renderMore(mainEl, params);
+  } else if (route === 'schedule') {
+    renderSchedule(mainEl, params);
   }
 
   if (routeChanged) {
@@ -65,6 +70,12 @@ subscribe(() => {
 });
 
 if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'updated') {
+      showToast('Приложение обновлено');
+    }
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // Service worker registration may fail on unsupported origins; app remains functional.

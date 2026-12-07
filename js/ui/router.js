@@ -7,11 +7,15 @@ const TABS = [
   { id: 'more', label: 'Ещё', icon: 'more', hash: '#/more' },
 ];
 
+const EXTRA_ROUTES = new Set(['schedule']);
+
 export function parseHash() {
   const raw = window.location.hash || '#/today';
   const cleaned = raw.replace(/^#\/?/, '');
   const [pathPart, queryPart] = cleaned.split('?');
-  const route = TABS.some((t) => t.id === pathPart) ? pathPart : 'today';
+  const route = TABS.some((t) => t.id === pathPart) || EXTRA_ROUTES.has(pathPart)
+    ? pathPart
+    : 'today';
   const params = new URLSearchParams(queryPart || '');
   return { route, params };
 }

@@ -18,8 +18,8 @@
 .onboarding-progress {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(var(--ob-steps, 8), 1fr);
+  gap: 5px;
 }
 
 .onboarding-step-bar {
@@ -518,4 +518,343 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* v2 Living Day Timeline */
+.focus-card {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.focus-card.is-urgent {
+  border-left-color: var(--warning);
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  border-left-width: 3px;
+}
+
+.focus-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+
+.focus-card.is-urgent .focus-pill {
+  color: var(--warning);
+}
+
+.timeline-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-card);
+}
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-now-marker {
+  display: grid;
+  grid-template-columns: 48px 16px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 0;
+}
+
+.timeline-now-time {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-now-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  justify-self: center;
+}
+
+.timeline-now-line {
+  height: 1.5px;
+  background: var(--accent);
+  opacity: 0.55;
+  border-radius: 1px;
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 48px 16px 1fr auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding: 10px 0;
+  position: relative;
+}
+
+.timeline-item.is-past {
+  opacity: 0.56;
+}
+
+.timeline-time {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: right;
+  padding-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  padding-top: 6px;
+}
+
+.timeline-rail::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  width: 1.5px;
+  background: var(--border-hairline);
+}
+
+.timeline-item:first-child .timeline-rail::before {
+  top: 10px;
+}
+
+.timeline-item:last-child .timeline-rail::before {
+  bottom: calc(100% - 10px);
+}
+
+.timeline-node {
+  position: relative;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  border: 2px solid var(--border-strong);
+}
+
+.timeline-item.is-current .timeline-node,
+.timeline-item.is-done .timeline-node {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.timeline-item.is-urgent .timeline-node {
+  background: var(--warning);
+  border-color: var(--warning);
+}
+
+.timeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.timeline-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.timeline-item.is-done .timeline-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.timeline-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+}
+
+/* Check-in & Sleep Cards */
+.time-pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.sleep-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sleep-times-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.sleep-metric {
+  background: var(--bg-recessed);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.sleep-metric-val {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact Craving button (daytime) */
+.craving-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: transform var(--dur-press) ease-out, background-color var(--dur-fast) ease;
+}
+
+.craving-compact:active {
+  transform: scale(0.97);
+}
+
+/* Week Wallet */
+.wallet-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--bg-recessed);
+  overflow: hidden;
+}
+
+.wallet-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transition: width 280ms var(--ease-standard);
+}
+
+.wallet-bar-fill.is-over {
+  background: var(--warning);
+}
+
+/* Schedule Screen */
+.schedule-day-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.schedule-day-row + .schedule-day-row {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.schedule-day-row.is-today {
+  background: var(--accent-soft);
+}
+
+.schedule-type-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.schedule-pill {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform var(--dur-press) ease-out, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.schedule-pill:active {
+  transform: scale(0.97);
+}
+
+.schedule-pill[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Canteen & Fallback cards */
+.guide-list {
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.badge-subtle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.badge-warning {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.75rem;
+  font-weight: 500;
 }

@@ -42,6 +42,12 @@ function addDaysISO(iso, delta) {
   return `${yy}-${mm}-${dd}`;
 }
 
+function isWeekendISO(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
 function buildWeightChartSvg(trendData, goalKg) {
   const W = 340;
   const H = 190;
@@ -138,42 +144,51 @@ function buildWeightChartSvg(trendData, goalKg) {
   `;
 }
 
-function buildStepsChartSvg(stepsArr, goal, today) {
+function buildStepsChartSvg(stepsArr, sg, today) {
   const W = 340;
-  const H = 128;
+  const H = 142;
   const padL = 8;
   const padR = 8;
-  const padT = 14;
+  const padT = 18;
   const padB = 22;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
+  const goal = sg.goal || 4500;
+  const weekendMin = sg.weekendMin || 3000;
+
   const map = new Map(stepsArr.map((s) => [s.date, s.steps]));
   const days = Array.from({ length: 14 }, (_, i) => {
     const date = addDaysISO(today, i - 13);
-    return { date, steps: map.get(date) || 0 };
+    const weekend = isWeekendISO(date);
+    return { date, steps: map.get(date) || 0, weekend };
   });
 
   const maxSteps = Math.max(goal * 1.15, ...days.map((d) => d.steps), 1000);
   const barStep = plotW / days.length;
   const barW = Math.max(8, barStep - 6);
   const goalY = padT + (1 - goal / maxSteps) * plotH;
+  const weekendY = padT + (1 - weekendMin / maxSteps) * plotH;
 
   const bars = days
     .map((d, i) => {
       const x = (padL + i * barStep + (barStep - barW) / 2).toFixed(1);
       const h = Math.max(3, (d.steps / maxSteps) * plotH);
       const y = (padT + plotH - h).toFixed(1);
-      const hitGoal = d.steps >= goal;
+      const targetForDay = d.weekend ? weekendMin : goal;
+      const hitGoal = d.steps >= targetForDay;
       const fill = d.steps === 0 ? 'var(--bg-recessed)' : hitGoal ? 'var(--accent)' : 'var(--text-muted)';
-      const opacity = d.steps === 0 ? '0.6' : hitGoal ? '0.95' : '0.45';
+      const opacity = d.steps === 0 ? '0.65' : hitGoal ? '0.96' : '0.42';
       return `<rect x="${x}" y="${y}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${opacity}"><title>${formatShortDate(d.date)}: ${d.steps} шагов</title></rect>`;
     })
     .join('');
 
   return `
-    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Шаги за последние 14 дней">
-      <line x1="${padL}" y1="${goalY.toFixed(1)}" x2="${W - padR}" y2="${goalY.toFixed(1)}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 4" opacity="0.6"/>
+    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Шаги за последние 14 дней с линией цели и минимумом выходных">
+      <line x1="${padL}" y1="${goalY.toFixed(1)}" x2="${W - padR}" y2="${goalY.toFixed(1)}" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.72"/>
+      <text x="${W - padR}" y="${(goalY - 4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--accent-ink)" class="t-num">Цель ${goal.toLocaleString('ru-RU')}</text>
+      <line x1="${padL}" y1="${weekendY.toFixed(1)}" x2="${W - padR}" y2="${weekendY.toFixed(1)}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="2 3" opacity="0.55"/>
+      <text x="${padL}" y="${(weekendY - 4).toFixed(1)}" text-anchor="start" font-size="10" fill="var(--text-muted)" class="t-num">Вых. мин. ${weekendMin.toLocaleString('ru-RU')}</text>
       ${bars}
       <text x="${padL}" y="${H - 4}" font-size="11" fill="var(--text-muted)">${escapeHtml(formatShortDate(days[0].date))}</text>
       <text x="${W - padR}" y="${H - 4}" text-anchor="end" font-size="11" fill="var(--text-muted)">Сегодня</text>
@@ -272,7 +287,11 @@ export function renderProgress(container) {
           <h2 class="t-section">Шаги за 14 дней</h2>
           <span class="t-caption t-num">Цель ${sg.goal.toLocaleString('ru-RU')}</span>
         </div>
-        ${buildStepsChartSvg(stepsArr, sg.goal, today)}
+        ${buildStepsChartSvg(stepsArr, sg, today)}
+        <div class="chart-legend">
+          <span><span class="dot" style="background:var(--accent)"></span> Цель выполнена</span>
+          <span><span class="dot" style="background:var(--text-muted);opacity:0.55"></span> Ниже цели</span>
+        </div>
       </section>
 
       <section class="card stack-3" aria-label="Записать вес">

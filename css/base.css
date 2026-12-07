@@ -11,6 +11,7 @@ html {
   color: var(--text-primary);
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: contain;
+  overflow-x: clip;
 }
 
 body {
@@ -32,6 +33,9 @@ body {
   top: -100px;
   left: 16px;
   z-index: 999;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 10px 16px;
   border-radius: var(--radius-control);
   background: var(--accent);
